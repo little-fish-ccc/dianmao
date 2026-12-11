@@ -186,6 +186,28 @@
       DM.day.render();
     });
     $('btnExport').addEventListener('click', doExport);
+    $('btnImport').addEventListener('click', openImport);
+    $('imGo').addEventListener('click', doImport);
+    $('imClose').addEventListener('click', closeImport);
+    $('imCancel').addEventListener('click', closeImport);
+    $('imFile').addEventListener('click', function () { $('imInput').click(); });
+    $('imInput').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      this.value = '';
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        $('imText').value = String(rd.result || '');
+        DM.toast('已读入文件', f.name);
+      };
+      rd.onerror = function () { DM.toast('读不了这个文件', '换个文件，或直接把内容粘进来'); };
+      rd.readAsText(f);
+    });
+    $('imReplace').addEventListener('change', function () {
+      $('imHint').textContent = this.checked
+        ? '覆盖：现有事项会被全部替换成备份里的，本地现在的记录不再保留。'
+        : '默认合并：同一条事项以备份为准，其余追加；不勾选就不会删掉本地任何东西。';
+    });
     $('btnClear').addEventListener('click', function () {
       if (!window.confirm('清空全部事项？此操作不可恢复。')) return;
       DM.store.clearAll();
@@ -219,30 +241,9 @@
   }
 
   function doExport() {
-    var data = JSON.parse(JSON.stringify(DM.store.all()));
-    var jobs = [];
-    data.tasks.forEach(function (t) {
-      if (t.attachments && t.attachments.length) {
-        jobs.push(Promise.all(t.attachments.map(function (k) {
-          return DM.store.fileGet(k).then(function (src) { return { key: k, src: src }; });
-        })).then(function (arr) { t.attachments = arr; }));
-      }
-    });
-    Object.keys(data.series || {}).forEach(function (sid) {
-      var tp = data.series[sid].template || {};
-      if (tp.attachments && tp.attachments.length) {
-        jobs.push(Promise.all(tp.attachments.map(function (k) {
-          return DM.store.fileGet(k).then(function (src) { return { key: k, src: src }; });
-        })).then(function (arr) { tp.attachments = arr; }));
-      }
-    });
-    Promise.all(jobs).then(function () {
-      var payload = {
-        type: 'dianmao-backup', v: 1,
-        at: new Date().toISOString(),
-        db: DM.store.leanClone(data)
-      };
-      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    DM.toast('正在打包备份', '图片会一并装进去');
+    DM.store.exportJSON().then(function (text) {
+      var blob = new Blob([text], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
@@ -251,6 +252,69 @@
       a.click();
       setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 600);
       DM.toast('已导出备份', '图片已内联进 JSON');
+    }).catch(function () {
+      DM.toast('导出失败', '浏览器没给写文件的权限');
+    });
+  }
+
+  /* ---------------- 导入 ---------------- */
+  var importBusy = false;
+  var importFromSettings = false;
+
+  function openImport() {
+    /* 只留一层抽屉：从设置进来时先把它收掉，关掉导入再还回去 */
+    importFromSettings = $('settings').classList.contains('open');
+    if (importFromSettings) closeSettings();
+    $('imText').value = '';
+    $('imReplace').checked = false;
+    $('imHint').textContent = '默认合并：同一条事项以备份为准，其余追加；不勾选就不会删掉本地任何东西。';
+    $('importBox').classList.add('open');
+    $('importBox').setAttribute('aria-hidden', 'false');
+    $('mask').hidden = false;
+    setTimeout(function () { $('imText').focus(); }, 180);
+  }
+  function closeImport(back) {
+    $('importBox').classList.remove('open');
+    $('importBox').setAttribute('aria-hidden', 'true');
+    if (back === false) { $('mask').hidden = true; return; }
+    if (importFromSettings) openSettings();
+    else $('mask').hidden = true;
+  }
+
+  function doImport() {
+    var txt = $('imText').value.trim();
+    if (!txt) { DM.toast('还没拿到备份', '选个 .json 文件，或把内容粘进来'); return; }
+    if (importBusy) return;
+    var replace = $('imReplace').checked;
+    if (replace && !window.confirm('覆盖会把现有的全部事项换成备份里的，本地现在的记录会被清掉。确定？')) return;
+
+    importBusy = true;
+    $('imGo').disabled = true;
+    $('imGo').textContent = '导入中…';
+
+    DM.store.importBackup(txt, { mode: replace ? 'replace' : 'merge' }).then(function (r) {
+      importBusy = false;
+      $('imGo').disabled = false;
+      $('imGo').textContent = '导入';
+      closeImport(false);
+      DM.applyTheme(DM.store.settings().theme);
+      DM.day.render();
+      DM.month.render();
+      banner.refresh();
+
+      var bits = [];
+      if (replace) bits.push('已换为 ' + r.tasks + ' 条');
+      else {
+        bits.push('并入 ' + r.added + ' 条');
+        if (r.updated) bits.push('更新 ' + r.updated + ' 条');
+      }
+      if (r.series) bits.push(r.series + ' 个重复系列');
+      DM.toast('导入完成', bits.join(' · '));
+    }).catch(function (e) {
+      importBusy = false;
+      $('imGo').disabled = false;
+      $('imGo').textContent = '导入';
+      DM.toast('导入失败', (e && e.message) || '内容不是点卯的备份');
     });
   }
 
@@ -274,7 +338,14 @@
     $('fab').addEventListener('click', function () {
       DM.editor.open(null, { date: DM.state.date });
     });
-    $('mask').addEventListener('click', closeSettings);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if ($('importBox').classList.contains('open')) closeImport();
+    });
+    $('mask').addEventListener('click', function () {
+      if ($('importBox').classList.contains('open')) closeImport();
+      else closeSettings();
+    });
     $('bannerClose').addEventListener('click', function () {
       DM.state.bannerClosed = true;
       $('banner').hidden = true;

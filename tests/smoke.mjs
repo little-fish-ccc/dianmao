@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, ResourceLoader, VirtualConsole } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '20261211b';
+const VERSION = '20261211c';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -954,7 +954,82 @@ eq('底色切回冷调', doc.querySelector('meta[name="theme-color"]').getAttrib
 eq('未知值兜底为航海', DM.applyTheme('nope'), 'sea');
 DM.store.saveSettings({ theme: 'sea' });
 
-console.log('\n\x1b[1m24. 版本号一致性\x1b[0m');
+console.log('\n\x1b[1m24. 备份导入导出\x1b[0m');
+DM.store.clearAll();
+DM.store.upsert({ id: 'bk1', date: today, start: '09:00', duration: 30, title: '导出用任务', domain: 'work' });
+const bkImg = 'data:image/png;base64,' + 'C'.repeat(700);
+const bkKey = DM.store.fileKey();
+await DM.store.filePut(bkKey, bkImg);
+DM.store.getTask('bk1').attachments = [bkKey];
+DM.store.save();
+
+const outText = await DM.store.exportJSON();
+const outObj = JSON.parse(outText);
+ok('导出是 v2 备份', outObj.type === 'dianmao-backup' && outObj.v === 2);
+const outTask = outObj.db.tasks.find(t => t.id === 'bk1');
+ok('导出把图片内联进 JSON', outTask.attachments.length === 1 && outTask.attachments[0].src.indexOf('data:image/') === 0);
+ok('导出不留 __ref 死引用', outText.indexOf('__ref') < 0);
+
+const backupStr = JSON.stringify({
+  type: 'dianmao-backup', v: 2,
+  db: {
+    tasks: [
+      { id: 'bk1', date: today, start: '09:00', duration: 30, title: '备份里的标题', domain: 'work' },
+      { id: 'bk2', date: today, start: '10:00', duration: 45, title: '备份新增', domain: 'life' }
+    ],
+    series: { s1: { rule: { kind: 'daily', n: 1 }, template: { title: '重复模板', start: '08:00', duration: 20 }, startDate: today, exdates: [] } }
+  }
+});
+
+const r1 = await DM.store.importBackup(backupStr, { mode: 'merge' });
+eq('合并：新增 1 条', r1.added, 1);
+eq('合并：同 id 记为更新', r1.updated, 1);
+eq('合并：系列计入', r1.series, 1);
+eq('合并：同 id 以备份为准', DM.store.getTask('bk1').title, '备份里的标题');
+ok('合并：新 id 已追加', !!DM.store.getTask('bk2'));
+ok('合并：本地独有的附件没被抹掉', DM.store.getTask('bk1').attachments.length === 1);
+
+DM.store.upsert({ id: 'bkExtra', date: today, start: '15:00', duration: 20, title: '本地多余', domain: 'misc' });
+const r2 = await DM.store.importBackup(JSON.parse(backupStr), { mode: 'replace' });
+eq('覆盖：条数等于备份', DM.store.all().tasks.length, 2);
+ok('覆盖：本地多余条目被换掉', DM.store.getTask('bkExtra') === null);
+eq('覆盖：任务条数回传', r2.tasks, 2);
+
+let errMsg = '';
+try { await DM.store.importBackup('这不是 JSON'); } catch (e) { errMsg = e.message; }
+ok('坏内容报“不是有效的 JSON”', /JSON/.test(errMsg), errMsg);
+errMsg = '';
+try { await DM.store.importBackup({ tasks: 'nope' }); } catch (e) { errMsg = e.message; }
+ok('缺事项列表时明确报错', /事项列表/.test(errMsg), errMsg);
+
+const imgB = 'data:image/png;base64,' + 'D'.repeat(600);
+const jImg = JSON.stringify({ type: 'dianmao-backup', v: 2, db: { tasks: [
+  { id: 'bk3', date: today, start: '11:00', duration: 20, title: '带图', domain: 'misc', attachments: [{ key: 'img_bk3', src: imgB }] }
+] } });
+await DM.store.importBackup(jImg);
+eq('导入把图写回 IndexedDB', await DM.store.fileGet('img_bk3'), imgB);
+eq('attachments 收敛成 key 数组', DM.store.getTask('bk3').attachments, ['img_bk3']);
+
+const refKey = DM.store.fileKey();
+await DM.store.filePut(refKey, imgB);
+const jRef = JSON.stringify({ type: 'dianmao-backup', v: 1, db: { tasks: [
+  { id: 'bk4', date: today, start: '12:00', duration: 20, title: '旧格式', domain: 'misc', attachments: [{ key: refKey, src: { __ref: refKey } }] }
+] } });
+await DM.store.importBackup(jRef);
+eq('旧版 __ref 备份也能还原', DM.store.getTask('bk4').attachments, [refKey]);
+
+await DM.store.importBackup({ tasks: [{ id: 'bk5', date: today, start: '13:00', duration: 20, title: '裸数据', domain: 'misc' }] });
+eq('裸 db 形状也能导入', (DM.store.getTask('bk5') || {}).title, '裸数据');
+
+ok('设置里有导入入口', !!$('#btnImport'));
+$('#btnImport').click();
+ok('点开弹出导入抽屉', $('#importBox').classList.contains('open'));
+$('#imCancel').click();
+ok('取消后收起', !$('#importBox').classList.contains('open'));
+
+DM.store.clearAll();
+
+console.log('\n\x1b[1m25. 版本号一致性\x1b[0m');
 const vers = new Set(Array.from(html.matchAll(/\?v=([a-z0-9]+)/g)).map(m => m[1]));
 eq('index.html 内版本号唯一', Array.from(vers), [VERSION]);
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

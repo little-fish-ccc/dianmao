@@ -560,10 +560,136 @@
   }
 
   /* ---------------- 备份 ---------------- */
+  /* 导出：图片按 dataURL 内联进 JSON，换台设备也能完整还原。
+   * 旧版走 leanClone 会把图抽成 {__ref}，导出文件脱离本机就是一堆死引用。 */
   function exportJSON() {
-    var payload = leanClone({ type: 'dianmao-backup', at: new Date().toISOString(), db: db });
-    return Promise.all(pendingWrites.slice()).then(function () {
-      return JSON.stringify(payload, null, 2);
+    return flushFiles().then(function () {
+      var data = JSON.parse(JSON.stringify(db));
+      var jobs = [];
+
+      function inline(holder) {
+        if (!holder || !Array.isArray(holder.attachments) || !holder.attachments.length) return;
+        var keys = holder.attachments.slice();
+        jobs.push(Promise.all(keys.map(function (k) {
+          return fileGet(k).then(function (src) { return { key: k, src: src || '' }; });
+        })).then(function (arr) {
+          holder.attachments = arr.filter(function (x) { return !!x.src; });
+        }));
+      }
+
+      data.tasks.forEach(inline);
+      Object.keys(data.series || {}).forEach(function (sid) {
+        if (data.series[sid]) inline(data.series[sid].template);
+      });
+
+      return Promise.all(jobs).then(function () {
+        return JSON.stringify({
+          type: 'dianmao-backup', v: 2, at: new Date().toISOString(), db: data
+        }, null, 2);
+      });
+    });
+  }
+
+  /* 导入：认三种形状——{type,db} 的备份、裸 db、以及字符串（文件内容或粘贴） */
+  function parseBackup(input) {
+    var o = input;
+    if (typeof o === 'string') {
+      var s = String(o).trim().replace(/^\uFEFF/, '');
+      if (!s) throw new Error('内容是空的');
+      try { o = JSON.parse(s); } catch (e) { throw new Error('不是有效的 JSON'); }
+    }
+    if (!o || typeof o !== 'object') throw new Error('看不懂这份备份');
+    var cand = (o.db && typeof o.db === 'object') ? o.db : o;
+    if (!Array.isArray(cand.tasks)) throw new Error('备份里没有事项列表');
+    return cand;
+  }
+
+  /* 把备份里的附件写回 IndexedDB，再把 attachments 收敛成 key 数组 */
+  function restoreImages(cand) {
+    var jobs = [];
+
+    function fixList(list) {
+      return Promise.all(list.map(function (it) {
+        if (typeof it === 'string') return it;                    // 只有 key，图可能本机已有
+        if (!it || typeof it !== 'object') return null;
+        if (typeof it.src === 'string' && it.src.indexOf('data:') === 0) {
+          var k = it.key || fileKey();
+          return filePut(k, it.src).then(function () { return k; });
+        }
+        if (it.src && it.src.__ref) {                             // 旧版导出：图缩在 {__ref} 后面
+          return fileGet(it.src.__ref).then(function (d) {
+            if (!d) return null;
+            var k = it.key || it.src.__ref;
+            return filePut(k, d).then(function () { return k; });
+          });
+        }
+        return null;
+      }));
+    }
+
+    (cand.tasks || []).forEach(function (t) {
+      if (t && Array.isArray(t.attachments) && t.attachments.length) {
+        jobs.push(fixList(t.attachments).then(function (keys) {
+          t.attachments = keys.filter(Boolean);
+        }));
+      }
+    });
+    Object.keys(cand.series || {}).forEach(function (sid) {
+      var tp = cand.series[sid] && cand.series[sid].template;
+      if (tp && Array.isArray(tp.attachments) && tp.attachments.length) {
+        jobs.push(fixList(tp.attachments).then(function (keys) {
+          tp.attachments = keys.filter(Boolean);
+        }));
+      }
+    });
+    return Promise.all(jobs);
+  }
+
+  /* mode: 'merge'（默认，同 id 以备份为准，其余追加）/ 'replace'（整体换成备份） */
+  function importBackup(input, opts) {
+    opts = opts || {};
+    var mode = opts.mode === 'replace' ? 'replace' : 'merge';
+    var cand;
+    try { cand = parseBackup(input); } catch (e) { return Promise.reject(e); }
+
+    var inc = normalize(JSON.parse(JSON.stringify(cand)));
+
+    return restoreImages(inc).then(function () {
+      var res = { mode: mode, tasks: inc.tasks.length, added: 0, updated: 0, series: 0 };
+
+      if (mode === 'replace') {
+        db.tasks = inc.tasks;
+        db.series = inc.series || {};
+        if (inc.domains && inc.domains.length) db.domains = inc.domains;
+        db.settings = Object.assign({}, db.settings, inc.settings || {}, { firstRun: false });
+        res.added = inc.tasks.length;
+        res.series = Object.keys(db.series).length;
+      } else {
+        var byId = {};
+        db.tasks.forEach(function (t) { byId[t.id] = t; });
+        inc.tasks.forEach(function (t) {
+          var old = byId[t.id];
+          if (old) {
+            /* 只覆盖备份里带到的字段；local 独有的（比如后来补的照片）留着 */
+            Object.keys(t).forEach(function (k) { old[k] = t[k]; });
+            res.updated++;
+          } else {
+            db.tasks.push(t);
+            res.added++;
+          }
+        });
+        Object.keys(inc.series || {}).forEach(function (sid) {
+          db.series[sid] = inc.series[sid];
+          res.series++;
+        });
+        /* 备份里带的域名，本地没有就补上，别让那些块变灰 */
+        (inc.domains || []).forEach(function (d) {
+          if (d && d.id && !db.domains.some(function (x) { return x.id === d.id; })) db.domains.push(d);
+        });
+      }
+
+      save();
+      return flushFiles().then(function () { return res; });
     });
   }
 
@@ -606,6 +732,7 @@
     removeAttachment: removeAttachment,
     attachmentUrl: attachmentUrl,
     exportJSON: exportJSON,
+    importBackup: importBackup,
     KEY: KEY
   };
 })();
