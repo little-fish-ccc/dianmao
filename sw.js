@@ -1,8 +1,11 @@
 /* 点卯 · Service Worker
  * 版本号与 index.html 的 ?v= 同步递增：改完代码改这里的一行即可
  */
-var VERSION = '20261211a';
-var CACHE = 'dianmao-' + VERSION;
+var VERSION = '20261211b';
+/* 缓存名刻意不叫 dianmao-*：同源的旧路径 /workbuddy-all/ 用的正是 dianmao-，
+ * 两边激活时都会删掉自己前缀下的旧缓存，共用前缀就会互删。 */
+var CACHE_PREFIX = 'dm-app-';
+var CACHE = CACHE_PREFIX + VERSION;
 var V = '?v=' + VERSION;
 
 /* 首次安装即预缓存全部静态资源（带版本号，与 index.html 一致） */
@@ -41,7 +44,7 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        if (k !== CACHE && k.indexOf('dianmao-') === 0) return caches.delete(k);
+        if (k !== CACHE && k.indexOf(CACHE_PREFIX) === 0) return caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
