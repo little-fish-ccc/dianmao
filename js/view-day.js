@@ -290,7 +290,7 @@
   function attn(date, list) {
     var st = DM.store.stats(date);
     var all = (list || DM.store.tasksOn(date)).filter(function (t) { return !t.dropped; });
-    if (!st.count && !st.ghosts) return ' · 空着';
+    if (!st.count && !st.ghosts) return repeatNote(date) ? ' · 重复没排到' : ' · 空着';
 
     var today = U.todayKey();
     var isToday = date === today;

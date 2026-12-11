@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, ResourceLoader, VirtualConsole } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '20261211f';
+const VERSION = '20261211g';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -1002,6 +1002,7 @@ eq('非命中日没有实例', DM.store.tasksOn(offDay).length, 0);
 eq('非命中日不摆罗盘（quiet）', $('#emptyHint').classList.contains('quiet'), true);
 ok('标题写明没有安排', $('#ehTitle').textContent.indexOf('没有安排') >= 0, $('#ehTitle').textContent);
 ok('副文案写清哪个系列、下次哪天', /浇花/.test($('#ehSub').textContent) && /每 2 天/.test($('#ehSub').textContent) && /下次/.test($('#ehSub').textContent), $('#ehSub').textContent);
+ok('顶栏也说「重复没排到」而不是「空着」', /重复没排到/.test($('#daySub').textContent), $('#daySub').textContent);
 DM.day.go(U.addDays(today, 2));
 eq('再隔一天又排上了', DM.store.tasksOn(U.addDays(today, 2)).length, 1);
 
