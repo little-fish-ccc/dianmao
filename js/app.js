@@ -398,6 +398,18 @@
   }
   DM.settleRepeat = settleRepeat;
 
+  /* 代码版本变了就说一声：手机上卡在旧缓存时，一眼能看出来 */
+  function announceVersion() {
+    try {
+      var m = /(\d{10}[a-z])/.exec(($('stVersion') || {}).textContent || '');
+      if (!m) return;
+      var v = m[1];
+      var seen = window.localStorage.getItem('dm_seen_v');
+      window.localStorage.setItem('dm_seen_v', v);
+      if (seen && seen !== v) DM.toast('已更新到 ' + v, '新规则已生效');
+    } catch (e) { /* 隐私模式写不了就跳过 */ }
+  }
+
   function boot() {
     DM.store.init();
     applyTheme(DM.store.settings().theme);
@@ -413,6 +425,7 @@
     banner.refresh();
     DM.remind.start();
     DM.day.startTick();
+    announceVersion();
 
     // 首次进入给一条示范，帮助理解“航程”与“航标”的区别
     var s = DM.store.settings();

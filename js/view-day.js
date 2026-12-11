@@ -186,7 +186,7 @@
     lay.blocks.forEach(function (b) { el.blocks.appendChild(blockEl(b)); });
     lay.marks.forEach(function (mk) { el.blocks.appendChild(markEl(mk)); });
 
-    paintEmpty(list, shown, ghosts.length);
+    paintEmpty(date, list, shown, ghosts.length);
 
     /* 此刻水线 */
     var isToday = date === U.todayKey();
@@ -209,25 +209,61 @@
     }
   }
 
-  /* 空态只有一种：这天真的一件事都没有。
-   * 有事项、只是被「显示已完成」挡住了的话，不摆罗盘（不然看着像没安排过），
-   * 只留一句话说明它们已经点完。 */
-  function paintEmpty(list, shown, ghosts) {
-    if (!list.length && !ghosts) {
-      el.empty.hidden = false;
-      el.empty.classList.remove('quiet');
-      if (el.ehTitle) el.ehTitle.textContent = '这条航道还空着';
-      if (el.ehSub) el.ehSub.textContent = '点右下角的 + 放下第一件事';
+  /* 空态分三种：
+   *  - 有事项、只是被「显示已完成」挡住了 → 一句话说明都点完了，不摆罗盘
+   *  - 真没一次性的事，但还有重复系列没排到这天 → 说清楚下次是哪天，不摆罗盘
+   *  - 什么都没有 → 才是「这条航道还空着」+ 罗盘
+   */
+  function paintEmpty(date, list, shown, ghosts) {
+    if (list.length || ghosts) {
+      if (list.length && !shown.length) {
+        el.empty.hidden = false;
+        el.empty.classList.add('quiet');
+        if (el.ehTitle) el.ehTitle.textContent = '这 ' + list.length + ' 件都点完了';
+        if (el.ehSub) el.ehSub.textContent = '想看就打开设置里的「显示已完成」';
+      } else {
+        el.empty.hidden = true;
+      }
       return;
     }
-    if (!shown.length && !ghosts) {
-      el.empty.hidden = false;
+
+    var note = repeatNote(date);
+    el.empty.hidden = false;
+    if (note) {
+      /* 只有重复的日子才排上，这天只是没轮到 —— 别摆成「一件没安排」的样子 */
       el.empty.classList.add('quiet');
-      if (el.ehTitle) el.ehTitle.textContent = '这 ' + list.length + ' 件都点完了';
-      if (el.ehSub) el.ehSub.textContent = '想看就打开设置里的「显示已完成」';
+      if (el.ehTitle) el.ehTitle.textContent = (date === U.todayKey() ? '今天' : '这天') + '没有安排';
+      if (el.ehSub) el.ehSub.textContent = note;
       return;
     }
-    el.empty.hidden = true;
+    el.empty.classList.remove('quiet');
+    if (el.ehTitle) el.ehTitle.textContent = '这条航道还空着';
+    if (el.ehSub) el.ehSub.textContent = '点右下角的 + 放下第一件事';
+  }
+
+  /* 这天没排上，但重复系列还在：找出最近的一次，写清「哪个系列、什么频率、下次哪天」 */
+  function repeatNote(date) {
+    if (!DM.repeat) return '';
+    var list = DM.repeat.list();
+    if (!list.length) return '';
+
+    var best = null;
+    list.forEach(function (s) {
+      var ex = s.exdates || [];
+      for (var i = 0; i <= 366; i++) {
+        var d = U.addDays(date, i);
+        if (ex.indexOf(d) >= 0) continue;
+        if (!DM.repeat.match(s, d)) continue;
+        if (!best || d < best.next) best = { s: s, next: d };
+        break;
+      }
+    });
+    if (!best) return '';
+
+    var tp = best.s.template || {};
+    var nm = String(tp.title || '事项').trim() || '事项';
+    var when = best.next === date ? '就是这天' : U.fmtDayTitle(best.next);
+    return '重复「' + nm + '」' + DM.repeat.describe(best.s.rule, best.s.startDate) + ' · 下次 ' + when;
   }
 
   /* 名字串：先取标题主干（中点和空格之前那截），再按字数预算往里塞 */

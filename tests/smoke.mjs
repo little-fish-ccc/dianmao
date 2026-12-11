@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, ResourceLoader, VirtualConsole } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '20261211d';
+const VERSION = '20261211e';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -987,9 +987,44 @@ DM.day.go(today);
 eq('打开「显示已完成」后又回到有任务的样子', $('#emptyHint').hidden, true);
 
 DM.store.clearAll();
+
+/* 每 2 天：不命中的那天没有实例，但也不该摆成「一件没安排」 */
+DM.repeat.create({
+  startDate: today,
+  rule: { freq: 'daily', interval: 2 },
+  template: { title: '浇花', start: '18:00', duration: 10, domain: 'life' }
+});
+DM.day.go(today);
+eq('命中日有实例', DM.store.tasksOn(today).length, 1);
+const offDay = U.addDays(today, 1);
+DM.day.go(offDay);
+eq('非命中日没有实例', DM.store.tasksOn(offDay).length, 0);
+eq('非命中日不摆罗盘（quiet）', $('#emptyHint').classList.contains('quiet'), true);
+ok('标题写明没有安排', $('#ehTitle').textContent.indexOf('没有安排') >= 0, $('#ehTitle').textContent);
+ok('副文案写清哪个系列、下次哪天', /浇花/.test($('#ehSub').textContent) && /每 2 天/.test($('#ehSub').textContent) && /下次/.test($('#ehSub').textContent), $('#ehSub').textContent);
+DM.day.go(U.addDays(today, 2));
+eq('再隔一天又排上了', DM.store.tasksOn(U.addDays(today, 2)).length, 1);
+
+DM.store.clearAll();
 eq('真没任务时才摆空航道', (DM.day.go(today), $('#emptyHint').hidden), false);
 ok('空航道文案复位', $('#ehTitle').textContent.indexOf('航道还空着') >= 0, $('#ehTitle').textContent);
 ok('复位后去掉 quiet', !$('#emptyHint').classList.contains('quiet'));
+
+/* 「重复到」选了却没填日期：不能把系列当天就结束掉 */
+DM.store.clearAll();
+DM.editor.open(null, { date: today });
+$('#fTitle').value = '交水费';
+$('#fRepeat .chip[data-freq="daily"]').click();
+$('#repEnd').value = 'until';
+$('#repUntil').value = '';
+$('#drSave').click();
+await sleep(220);
+const seU = DM.repeat.list()[0];
+ok('系列已建', !!seU);
+eq('截止留空 → 一直重复', seU.rule.until, null);
+DM.day.go(U.addDays(today, 1));
+eq('明天照样有', DM.store.tasksOn(U.addDays(today, 1)).length, 1);
+DM.store.clearAll();
 
 console.log('\n\x1b[1m24. 备份导入导出\x1b[0m');
 DM.store.clearAll();

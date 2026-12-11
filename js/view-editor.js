@@ -486,8 +486,10 @@
     }
     if (el.repEnd.value === 'until') {
       var d = el.fDate.value || U.todayKey();
-      var u = el.repUntil.value || d;
-      rule.until = u < d ? d : u;
+      var u = el.repUntil.value || '';
+      /* 选了「重复到」却没填日期，就按「一直重复」算：
+       * 早先这里兜底成当天，系列会在建的那天就结束，后面的日子全空。 */
+      if (u) rule.until = u < d ? d : u;
     }
     return rule;
   }
