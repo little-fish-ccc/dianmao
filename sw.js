@@ -1,7 +1,7 @@
 /* 点卯 · Service Worker
  * 版本号与 index.html 的 ?v= 同步递增：改完代码改这里的一行即可
  */
-var VERSION = '20261211e';
+var VERSION = '20261211f';
 /* 缓存名刻意不叫 dianmao-*：同源的旧路径 /workbuddy-all/ 用的正是 dianmao-，
  * 两边激活时都会删掉自己前缀下的旧缓存，共用前缀就会互删。 */
 var CACHE_PREFIX = 'dm-app-';

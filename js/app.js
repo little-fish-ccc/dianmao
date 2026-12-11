@@ -401,7 +401,7 @@
   /* 代码版本变了就说一声：手机上卡在旧缓存时，一眼能看出来 */
   function announceVersion() {
     try {
-      var m = /(\d{10}[a-z])/.exec(($('stVersion') || {}).textContent || '');
+      var m = /(\d{8}[a-z])/.exec(($('stVersion') || {}).textContent || '');
       if (!m) return;
       var v = m[1];
       var seen = window.localStorage.getItem('dm_seen_v');
