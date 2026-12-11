@@ -1,0 +1,303 @@
+/* 点卯 · 航海风主题
+ *
+ * 借的是海图的配色，不是海图的满纸图记：
+ *   冷调纸底 + 墨蓝作结构色 + 黄铜作细饰 + 朱砂作标记
+ *   方块去圆角、状态点改菱形、线条压细
+ * 只保留静态的色与形，不再铺网格、等深线、刻度尺——
+ * 那些东西叠在任务文字底下会抢读。
+ *
+ * 只作用于 html[data-theme="sea"]；切到 paper 即原暖米色，两套互不影响。
+ */
+
+html[data-theme="sea"]{
+  --paper:#EEF2F4;
+  --surface:#FFFFFF;
+  --surface-2:#E8EFF2;
+  --ink:#12232E;
+  --ink-2:#3D4E5B;
+  --muted:#6F7E89;
+  --line:#CBD7DD;
+  --line-soft:#DFE7EB;
+  --accent:#A8402A;
+  --accent-soft:#F2E4DF;
+  --ok:#2B7A66;
+  --late:#BE8A31;
+  --drop:#A7B2B9;
+  --move:#4C7A96;
+  --danger:#A03024;
+  --navy:#14384E;
+  --brass:#A9873F;
+  --shadow:0 1px 2px rgba(18,35,46,.05), 0 10px 26px rgba(18,35,46,.06);
+  color-scheme:light;
+}
+
+/* ---------- 底面：一层很轻的竖向明暗，像压平的纸 ---------- */
+html[data-theme="sea"] .app{
+  background-color:var(--paper);
+  background-image:radial-gradient(130% 76% at 50% 0%, #F7FAFB 0%, #EEF2F4 58%, #E9EEF1 100%);
+}
+
+/* ---------- 顶栏：回到浅底，只留一道铜色分隔 ---------- */
+html[data-theme="sea"] .topbar{
+  background:var(--paper);
+  border-bottom-color:transparent;
+}
+html[data-theme="sea"] .topbar.scrolled{
+  background:#EEF2F4;
+  border-bottom-color:#CFDBE1;
+  backdrop-filter:none;
+}
+html[data-theme="sea"] .day-title{
+  color:var(--navy);
+  display:flex;align-items:center;gap:8px;
+  font-variant-numeric:tabular-nums;
+}
+/* 标题前一枚竖条：上半铜色、下半淡化 */
+html[data-theme="sea"] .day-title::before{
+  content:"";flex:0 0 auto;width:3px;height:15px;border-radius:1px;
+  background:linear-gradient(180deg,var(--brass) 0 42%,rgba(169,135,63,.34) 42% 100%);
+}
+html[data-theme="sea"] .day-sub{
+  letter-spacing:.04em;position:relative;padding-left:8px;
+  color:var(--muted);
+}
+html[data-theme="sea"] .day-sub::before{
+  content:"";position:absolute;left:0;top:50%;width:4px;height:1px;
+  background:rgba(169,135,63,.7);
+}
+html[data-theme="sea"] .icon-btn{color:var(--ink-2)}
+html[data-theme="sea"] .icon-btn:active{background:rgba(20,56,78,.07)}
+html[data-theme="sea"] .main{scrollbar-width:none;-ms-overflow-style:none}
+html[data-theme="sea"] .main::-webkit-scrollbar{width:0;height:0}
+
+/* ---------- 横幅 ---------- */
+html[data-theme="sea"] .banner{
+  position:relative;
+  background:#EAF1F5;
+  border:1px solid #D6E2E9;
+  border-left:3px solid var(--brass);
+  border-radius:5px;
+  color:#2E4C5E;
+}
+html[data-theme="sea"] .banner-kick{letter-spacing:.06em}
+html[data-theme="sea"] .banner-btn{background:var(--navy);border-radius:4px}
+html[data-theme="sea"] .banner-x{color:#7E93A1}
+
+/* ---------- 航道：靠字重区分整点，不加刻度也不划线 ---------- */
+html[data-theme="sea"] .axis .hour{color:#84939D;letter-spacing:.04em}
+html[data-theme="sea"] .axis .hour.major{color:var(--navy);font-weight:600}
+html[data-theme="sea"] .grid .gl{background:#D8E2E8}
+html[data-theme="sea"] .grid .gl.half{background:#E6EDF1;border-top:0}
+
+/* 此刻线：一道往右渐隐的红线，左端一枚船位箭头 */
+html[data-theme="sea"] .nowline{
+  border:0;height:2px;
+  background:linear-gradient(90deg,rgba(168,64,42,.92),rgba(168,64,42,.4) 62%,rgba(168,64,42,.08));
+}
+html[data-theme="sea"] .now-dot{
+  left:-1px;top:-4px;width:8px;height:9px;border-radius:0;
+  background:var(--accent);box-shadow:none;
+  clip-path:polygon(0 0,100% 50%,0 100%);
+}
+html[data-theme="sea"] .now-label{
+  display:block;position:absolute;right:0;top:-15px;
+  font-size:10px;letter-spacing:.06em;color:var(--accent);
+  background:var(--paper);padding:1px 5px;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------- 任务块：方一点、边细一点，不贴折角不插旗 ---------- */
+html[data-theme="sea"] .blk{
+  border-radius:6px;
+  border-left-width:3px;
+  /* 只改上右下三边，左边留给 var(--c) 的色条 */
+  border-top-color:#CFDAE0;border-right-color:#CFDAE0;border-bottom-color:#CFDAE0;
+  box-shadow:0 1px 2px rgba(20,56,78,.045);
+}
+html[data-theme="sea"] .blk:active{transform:none;background:#F8FBFC}
+html[data-theme="sea"] .blk .b-title{letter-spacing:.01em}
+html[data-theme="sea"] .blk .b-check,
+html[data-theme="sea"] .blk .sub-row .s-box,
+html[data-theme="sea"] .mark .m-dot{
+  border-radius:3px;border-color:#BFCCD4;background:#fff;
+}
+html[data-theme="sea"] .blk.tiny .b-check{border-radius:2px}
+html[data-theme="sea"] .blk:hover .b-check svg,
+html[data-theme="sea"] .blk:active .b-check svg,
+html[data-theme="sea"] .mark .m-dot:hover svg,
+html[data-theme="sea"] .mark .m-dot:active svg{color:#8FA3AF}
+
+/* ---------- 航标：菱形浮标 ---------- */
+html[data-theme="sea"] .mark .m-pill{
+  border-radius:3px;border-style:solid;border-color:#CFDAE0;
+  background:#FDFEFF;
+}
+html[data-theme="sea"] .mark .m-flag{
+  width:6px;height:6px;border-radius:1px;transform:rotate(45deg);
+}
+/* 重复的那次：空心菱形，与实心区分 */
+html[data-theme="sea"] .mark.rep .m-flag{
+  background:transparent;border:1.4px solid var(--c,#8A8377);
+}
+html[data-theme="sea"] .mark.ghost.rep .m-flag{
+  background:transparent;border:1px solid var(--c,#8A8377);
+}
+html[data-theme="sea"] .mark .m-line{border-radius:1px}
+
+/* ---------- 月历 ---------- */
+html[data-theme="sea"] .month-title{
+  color:var(--navy);letter-spacing:.02em;font-variant-numeric:tabular-nums;
+}
+html[data-theme="sea"] .weekbar{
+  letter-spacing:.12em;font-size:10.5px;color:#7E8D98;
+}
+html[data-theme="sea"] .mcell{
+  border-radius:5px;border-color:#D6E0E6;
+  background:#FDFEFF;
+}
+html[data-theme="sea"] .mcell.today{
+  border-color:var(--navy);box-shadow:none;background:#E9F1F6;
+}
+html[data-theme="sea"] .mcell.today .dnum{color:var(--navy)}
+html[data-theme="sea"] .mcell.sel{background:#E4EDF2;border-color:#B9CCD7}
+html[data-theme="sea"] .mcell.out{background:#F6F9FA}
+html[data-theme="sea"] .mcell.out .dnum{color:#BCC8D0}
+
+/* 状态点改小菱形 */
+html[data-theme="sea"] .mcell .dot{
+  width:6px;height:6px;border-radius:1px;transform:rotate(45deg);
+}
+html[data-theme="sea"] .mcell .dots{gap:5px}
+html[data-theme="sea"] .dots-legend .dg{
+  width:6px;height:6px;border-radius:1px;transform:rotate(45deg);
+}
+html[data-theme="sea"] .dots-legend{gap:5px}
+html[data-theme="sea"] .month-legend{letter-spacing:.03em}
+
+/* 时长条走蓝阶，与状态色分开读 */
+html[data-theme="sea"] .mcell .heat.h1 i,
+html[data-theme="sea"] .heat-legend i.hh.h1{background:#CFDEE6}
+html[data-theme="sea"] .mcell .heat.h2 i,
+html[data-theme="sea"] .heat-legend i.hh.h2{background:#A8C4D3}
+html[data-theme="sea"] .mcell .heat.h3 i,
+html[data-theme="sea"] .heat-legend i.hh.h3{background:#74A0B8}
+html[data-theme="sea"] .mcell .heat.h4 i,
+html[data-theme="sea"] .heat-legend i.hh.h4{background:#3E6E8A}
+
+/* ---------- 底部导航：选中项顶一道短铜线 ---------- */
+html[data-theme="sea"] .tabbar{
+  background:#EEF2F4;
+  border-top-color:#D3DEE4;
+  backdrop-filter:none;
+}
+html[data-theme="sea"] .tab{
+  position:relative;color:#8494A0;
+  font-size:10px;letter-spacing:.06em;
+}
+html[data-theme="sea"] .tab.active{color:var(--navy)}
+html[data-theme="sea"] .tab.active::before{
+  content:"";position:absolute;top:5px;
+  width:14px;height:2px;border-radius:1px;background:var(--brass);
+}
+html[data-theme="sea"] .tab-today{color:var(--ink-2)}
+
+/* ---------- 新建：深蓝圆钮，内圈一道铜线 ---------- */
+html[data-theme="sea"] .fab{
+  width:50px;height:50px;border-radius:50%;
+  background:var(--navy);
+  box-shadow:0 6px 16px rgba(20,56,78,.24), inset 0 0 0 1.2px rgba(169,135,63,.55);
+}
+html[data-theme="sea"] .fab:active{
+  transform:scale(.95);
+  box-shadow:0 3px 10px rgba(20,56,78,.2), inset 0 0 0 1.2px rgba(169,135,63,.55);
+}
+
+/* ---------- 抽屉与表单 ---------- */
+html[data-theme="sea"] .drawer{
+  border-radius:14px 14px 0 0;
+  box-shadow:0 -8px 40px rgba(12,26,36,.16);
+}
+html[data-theme="sea"] .drawer-grab{
+  width:40px;height:3px;border-radius:2px;background:#C6D3DA;
+}
+html[data-theme="sea"] .drawer-title{position:relative;padding-left:10px}
+html[data-theme="sea"] .drawer-title::before{
+  content:"";position:absolute;left:0;top:3px;bottom:2px;width:2px;
+  border-radius:1px;background:var(--brass);
+}
+html[data-theme="sea"] .drawer-foot{border-top-color:#DCE5EA}
+html[data-theme="sea"] .lbl{letter-spacing:.05em}
+html[data-theme="sea"] .input{
+  border-radius:6px;background:#fff;border-color:var(--line);
+}
+html[data-theme="sea"] .input:focus{
+  border-color:var(--move);background:#fff;
+  box-shadow:0 0 0 3px rgba(76,122,150,.10);
+}
+html[data-theme="sea"] .input-title{border-bottom-color:var(--line)}
+html[data-theme="sea"] .input-title:focus{border-bottom-color:var(--navy)}
+html[data-theme="sea"] .input-title::placeholder,
+html[data-theme="sea"] .input::placeholder{color:#A7B5BE}
+html[data-theme="sea"] .btn{border-radius:6px}
+html[data-theme="sea"] .btn.primary{background:var(--navy)}
+html[data-theme="sea"] .btn.danger{background:#F5E7E4;color:var(--danger)}
+html[data-theme="sea"] .chip{border-radius:5px}
+html[data-theme="sea"] .chips:not(.chips-domain) .chip.on{
+  background:var(--navy);border-color:var(--navy);color:#F1F6F8;
+  box-shadow:0 1px 2px rgba(20,56,78,.2);
+}
+html[data-theme="sea"] .rep-week .wk{border-radius:5px}
+html[data-theme="sea"] .rep-week .wk.on{
+  background:var(--navy);border-color:var(--navy);color:#F1F6F8;
+}
+html[data-theme="sea"] .rep-banner{
+  background:#E9F0F4;border-color:#C6D6DF;border-radius:5px;
+}
+html[data-theme="sea"] .rep-banner .rb-btn{
+  background:#fff;border-color:#C6D6DF;color:var(--navy);
+}
+html[data-theme="sea"] .rep-banner.all{
+  background:#E3EDF2;border-color:#9FBACB;border-style:solid;
+}
+html[data-theme="sea"] .rep-banner.all .rb-btn{
+  background:var(--navy);border-color:var(--navy);color:#fff;
+}
+html[data-theme="sea"] .switch i{background:#CFDAE1}
+html[data-theme="sea"] .switch input:checked + i{background:var(--navy)}
+html[data-theme="sea"] .sub-add{border-color:#C3D1D9}
+html[data-theme="sea"] .att,
+html[data-theme="sea"] .att-add{border-radius:5px}
+
+/* 风格切换：选中项左侧一枚铜条 */
+html[data-theme="sea"] .seg{background:#E6EEF2;border-color:#D5E0E6}
+html[data-theme="sea"] .seg-i.on{
+  box-shadow:inset 2px 0 0 var(--brass), 0 1px 2px rgba(20,56,78,.08);
+}
+
+/* ---------- 浮层 ---------- */
+html[data-theme="sea"] .toast{
+  background:rgba(18,35,46,.96);color:#EAF1F4;border-radius:8px;
+  box-shadow:0 6px 20px rgba(12,26,36,.26);
+}
+html[data-theme="sea"] .sheet-mask{background:rgba(12,26,36,.42)}
+html[data-theme="sea"] .sheet{
+  border-radius:12px;
+  box-shadow:0 12px 40px rgba(12,26,36,.24);
+}
+html[data-theme="sea"] .lightbox{background:rgba(10,22,31,.92)}
+html[data-theme="sea"] .mask{background:rgba(12,26,36,.36)}
+
+/* ---------- 空航道：一枚很淡的罗盘，size 收小、透明度压低 ---------- */
+html[data-theme="sea"] .empty-hint::before{
+  content:"";display:block;width:76px;height:76px;margin:0 auto 12px;
+  opacity:.28;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2314384E' stroke-width='1'%3E%3Ccircle cx='60' cy='60' r='46' stroke-opacity='.45'/%3E%3Ccircle cx='60' cy='60' r='36' stroke-opacity='.3' stroke-dasharray='1 4'/%3E%3Cpath d='M60 4v112M4 60h112' stroke-opacity='.22'/%3E%3C/g%3E%3Cpath d='M60 10l6 44-6 6-6-6z' fill='%2314384E' fill-opacity='.42'/%3E%3Cpath d='M60 110l6-44-6-6-6 6z' fill='%2314384E' fill-opacity='.16'/%3E%3Cpath d='M10 60l44 6 6-6-6-6z' fill='%2314384E' fill-opacity='.16'/%3E%3Cpath d='M110 60l-44 6-6-6 6-6z' fill='%2314384E' fill-opacity='.16'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html[data-theme="sea"] .eh-title{color:var(--navy);letter-spacing:.04em}
+html[data-theme="sea"] .eh-sub{color:#7C8C97}
+
+/* ---------- 桌面：两侧留白用同色，不再铺经纬 ---------- */
+@media (min-width:620px){
+  html[data-theme="sea"] body{background-color:#DFE7EA}
+  html[data-theme="sea"] .app{border-left-color:#CBD7DD;border-right-color:#CBD7DD}
+}

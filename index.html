@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="sea">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<title>点卯 · 一日航道</title>
+<meta name="description" content="点卯：按时刻安排一天的航道图，打勾即完成。">
+<meta name="theme-color" content="#EEF2F4" id="themeColor">
+<script>
+/* 首屏之前定主题，避免暖米色闪一下 */
+try{
+  var _dm=JSON.parse(localStorage.getItem('dianmao_db_v1')||'{}');
+  if(_dm && _dm.settings && _dm.settings.theme==='paper') document.documentElement.setAttribute('data-theme','paper');
+}catch(e){}
+</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="点卯">
+<link rel="manifest" href="./manifest.json?v=20261211a">
+<link rel="icon" href="./icons/icon-192.png?v=20261211a">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261211a">
+<link rel="stylesheet" href="./css/style.css?v=20261211a">
+<link rel="stylesheet" href="./css/theme-sea.css?v=20261211a">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar" id="topbar">
+    <button class="icon-btn" id="btnPrev" aria-label="前一天">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="topbar-mid">
+      <div class="day-title" id="dayTitle">11月13日</div>
+      <div class="day-sub" id="daySub">周四 · 今天</div>
+    </div>
+    <button class="icon-btn" id="btnNext" aria-label="后一天">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button class="icon-btn" id="btnSettings" aria-label="设置">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <div class="banner-main">
+      <span class="banner-kick" id="bannerKick"></span>
+      <span class="banner-text" id="bannerText"></span>
+    </div>
+    <button class="banner-btn" id="bannerAction" hidden>开启</button>
+    <button class="banner-x" id="bannerClose" aria-label="关闭">✕</button>
+  </div>
+
+  <main class="main" id="main">
+
+    <section class="view" id="viewDay">
+      <div class="river" id="river">
+        <div class="axis" id="axis"></div>
+        <div class="track" id="track">
+          <div class="grid" id="grid"></div>
+          <div class="blocks" id="blocks"></div>
+          <div class="nowline" id="nowline" hidden><span class="now-dot"></span><span class="now-label" id="nowLabel"></span></div>
+        </div>
+      </div>
+      <div class="empty-hint" id="emptyHint" hidden>
+        <p class="eh-title">这条航道还空着</p>
+        <p class="eh-sub">点右下角的 + 放下第一件事</p>
+      </div>
+    </section>
+
+    <section class="view view-month" id="viewMonth" hidden>
+      <div class="month-head">
+        <button class="icon-btn" id="mPrev" aria-label="上个月">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="month-title" id="monthTitle">2026年11月</div>
+        <button class="icon-btn" id="mNext" aria-label="下个月">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="weekbar">
+        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+      </div>
+      <div class="month-grid" id="monthGrid"></div>
+      <div class="month-legend heat-legend">
+        <span>当天总时长</span>
+        <i class="hh h1"></i><span>≤2h</span>
+        <i class="hh h2"></i><span>2–5h</span>
+        <i class="hh h3"></i><span>5–8h</span>
+        <i class="hh h4"></i><span>8h+</span>
+      </div>
+      <div class="month-legend dots-legend">
+        <i class="dg u"></i><span>未完成</span>
+        <i class="dg m"></i><span>已移动</span>
+        <i class="dg g"></i><span>已放弃</span>
+        <i class="dg y"></i><span>延迟完成</span>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" id="tabDay">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+      <span>航道</span>
+    </button>
+    <button class="tab" id="tabMonth">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
+      <span>月历</span>
+    </button>
+    <button class="tab tab-today" id="tabToday">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></svg>
+      <span>今天</span>
+    </button>
+  </nav>
+
+  <button class="fab" id="fab" aria-label="新建">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+</div>
+
+<!-- 任务编辑抽屉 -->
+<div class="mask" id="mask" hidden></div>
+<section class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-label="编辑事项">
+  <div class="drawer-grab"></div>
+  <div class="drawer-head">
+    <span class="drawer-title" id="drTitle">新建事项</span>
+    <button class="icon-btn sm" id="drClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="rep-banner" id="repBanner" hidden>
+      <span class="rb-ico">⟳</span>
+      <span class="rb-text" id="repBannerText"></span>
+      <button type="button" class="rb-btn" id="repScope">改整个系列</button>
+    </div>
+
+    <label class="field">
+      <textarea class="input-title" id="fTitle" rows="1" placeholder="要做什么？多件事用逗号隔开" maxlength="300" autocomplete="off"></textarea>
+    </label>
+
+    <div class="subpanel" id="subPanel" hidden>
+      <div class="sub-head">
+        <span class="sub-hint" id="subHint"></span>
+        <button type="button" class="sub-merge" id="subMerge">合并成一条</button>
+      </div>
+      <div class="sub-list" id="subList"></div>
+      <button type="button" class="sub-add" id="subAdd">＋ 加一条</button>
+    </div>
+
+    <div class="row2">
+      <label class="field">
+        <span class="lbl">日期</span>
+        <input class="input" id="fDate" type="date">
+      </label>
+      <label class="field">
+        <span class="lbl">开始</span>
+        <input class="input" id="fStart" type="time" step="900">
+      </label>
+    </div>
+
+    <div class="field">
+      <span class="lbl">重复</span>
+      <div class="chips" id="fRepeat"></div>
+      <div class="rep-panel" id="repPanel" hidden>
+        <div class="rep-line">
+          <span class="rep-t">每</span>
+          <input class="input rep-num" id="repN" type="number" min="1" max="30" step="1" inputmode="numeric" aria-label="间隔">
+          <span class="rep-t" id="repUnit">天</span>
+        </div>
+        <div class="rep-week" id="repWeek" hidden></div>
+        <div class="rep-line" id="repLineDom" hidden>
+          <span class="rep-t">在</span>
+          <input class="input rep-num" id="repDom" type="number" min="1" max="31" step="1" inputmode="numeric" aria-label="每月几号">
+          <span class="rep-t">号</span>
+          <label class="rep-chk"><input type="checkbox" id="repLast"><span>月末</span></label>
+        </div>
+        <div class="rep-line">
+          <select class="input select rep-end" id="repEnd" aria-label="重复结束">
+            <option value="never">一直重复</option>
+            <option value="until">重复到</option>
+          </select>
+          <input class="input rep-until" id="repUntil" type="date" hidden aria-label="结束日期">
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lbl">持续多久</span>
+      <div class="chips" id="fDur"></div>
+      <div class="custom-dur" id="customDur" hidden>
+        <input class="input" id="fDurNum" type="number" min="5" max="720" step="5" inputmode="numeric">
+        <span class="unit">分钟</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lbl">归属</span>
+      <div class="chips chips-domain" id="fDomain"></div>
+    </div>
+
+    <label class="field">
+      <span class="lbl">备注</span>
+      <textarea class="input" id="fNote" rows="2" placeholder="可选，随手记一句" maxlength="500"></textarea>
+    </label>
+
+    <div class="field">
+      <span class="lbl">图片</span>
+      <div class="atts" id="fAtts"></div>
+      <input type="file" id="fFile" accept="image/*" hidden>
+    </div>
+
+    <label class="field row-between">
+      <span class="lbl">提前提醒</span>
+      <select class="input select" id="fRemind">
+        <option value="0">准时</option>
+        <option value="5">5 分钟前</option>
+        <option value="10">10 分钟前</option>
+        <option value="15">15 分钟前</option>
+        <option value="30">30 分钟前</option>
+        <option value="60">1 小时前</option>
+        <option value="-1">不提醒</option>
+      </select>
+    </label>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn danger" id="drDelete" hidden>删除</button>
+    <button class="btn primary" id="drSave">保存</button>
+  </div>
+</section>
+
+<!-- 设置抽屉 -->
+<section class="drawer" id="settings" aria-hidden="true" role="dialog" aria-modal="true" aria-label="设置">
+  <div class="drawer-grab"></div>
+  <div class="drawer-head">
+    <span class="drawer-title">设置</span>
+    <button class="icon-btn sm" id="stClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="field row-between">
+      <span class="lbl">提醒</span>
+      <label class="switch"><input type="checkbox" id="sNotify"><i></i></label>
+    </div>
+    <div class="field row-between">
+      <span class="lbl">提示音</span>
+      <label class="switch"><input type="checkbox" id="sSound"><i></i></label>
+    </div>
+    <div class="field row-between">
+      <span class="lbl">显示已完成</span>
+      <label class="switch"><input type="checkbox" id="sShowDone"><i></i></label>
+    </div>
+    <div class="field">
+      <span class="lbl">风格</span>
+      <div class="seg" id="sTheme">
+        <button type="button" class="seg-i on" data-theme="sea">航海<span class="seg-sub">冷调海图</span></button>
+        <button type="button" class="seg-i" data-theme="paper">纸质<span class="seg-sub">暖米原版</span></button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="row-between">
+        <span class="lbl">重复过期自动放弃</span>
+        <label class="switch"><input type="checkbox" id="sAutoDrop"><i></i></label>
+      </div>
+      <span class="set-tip">重复的事过了当天还没勾，自动记为放弃（灰点），长按可恢复</span>
+    </div>
+    <div class="row2">
+      <label class="field">
+        <span class="lbl">航道起点</span>
+        <select class="input select" id="sDayStart"></select>
+      </label>
+      <label class="field">
+        <span class="lbl">航道终点</span>
+        <select class="input select" id="sDayEnd"></select>
+      </label>
+    </div>
+    <p class="note-line">提醒只在页面打开时生效。添加到主屏幕后，图标角标会显示未完成数量。</p>
+    <div class="field">
+      <span class="lbl">数据</span>
+      <div class="btn-row">
+        <button class="btn ghost" id="btnExport">导出备份</button>
+        <button class="btn ghost" id="btnClear">清空全部</button>
+      </div>
+    </div>
+    <p class="note-line" id="stVersion">点卯 v1 · 20261211a</p>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn primary" id="stDone">完成</button>
+  </div>
+</section>
+
+<div class="lightbox" id="lightbox" hidden><img id="lightboxImg" alt=""></div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- 长按操作面板 -->
+<div class="sheet-mask" id="sheetMask" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="事项操作">
+  <div class="sheet-head" id="sheetHead"></div>
+  <div class="sheet-list" id="sheetList"></div>
+  <button class="sheet-cancel" id="sheetCancel" type="button">取消</button>
+</div>
+
+<script src="./js/store.js?v=20261211a"></script>
+<script src="./js/repeat.js?v=20261211a"></script>
+<script src="./js/lane.js?v=20261211a"></script>
+<script src="./js/remind.js?v=20261211a"></script>
+<script src="./js/action.js?v=20261211a"></script>
+<script src="./js/view-editor.js?v=20261211a"></script>
+<script src="./js/view-day.js?v=20261211a"></script>
+<script src="./js/view-month.js?v=20261211a"></script>
+<script src="./js/app.js?v=20261211a"></script>
+</body>
+</html>
