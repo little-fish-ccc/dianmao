@@ -22,6 +22,8 @@
     el.nowline = $('nowline');
     el.nowLabel = $('nowLabel');
     el.empty = $('emptyHint');
+    el.ehTitle = $('ehTitle');
+    el.ehSub = $('ehSub');
     el.title = $('dayTitle');
     el.sub = $('daySub');
 
@@ -138,8 +140,13 @@
     var s = DM.store.settings();
     var H = (o.endMin - o.originMin) * PX;
 
+    /* 先把这一天的重复实例补齐：顶栏的件数、名字，还有空态，都要看到它们 */
+    if (DM.repeat) DM.repeat.ensure(date, date);   // 重复系列按需生成这一天的实例
+    var list = DM.store.tasksOn(date);
+    var shown = list.filter(function (t) { return s.showDone || !t.done; });
+
     el.title.textContent = U.fmtDayTitle(date);
-    el.sub.textContent = U.fmtDaySub(date) + attn(date);
+    el.sub.textContent = U.fmtDaySub(date) + attn(date, list);
 
     /* 时间刻度 */
     el.axis.innerHTML = '';
@@ -163,9 +170,6 @@
     el.track.style.height = H + 'px';
 
     /* 任务 */
-    if (DM.repeat) DM.repeat.ensure(date, date);   // 重复系列按需生成这一天的实例
-    var list = DM.store.tasksOn(date);
-    var shown = list.filter(function (t) { return s.showDone || !t.done; });
     var lay = DM.lane.compute(shown, o);
 
     /* 这天原本有、后来被挪走的那几件：只在原位留一道浅色印记 */
@@ -182,7 +186,7 @@
     lay.blocks.forEach(function (b) { el.blocks.appendChild(blockEl(b)); });
     lay.marks.forEach(function (mk) { el.blocks.appendChild(markEl(mk)); });
 
-    el.empty.hidden = shown.length > 0 || ghosts.length > 0;
+    paintEmpty(list, shown, ghosts.length);
 
     /* 此刻水线 */
     var isToday = date === U.todayKey();
@@ -203,6 +207,27 @@
       state.scrolledOnce = true;
       scrollToFocus(o);
     }
+  }
+
+  /* 空态只有一种：这天真的一件事都没有。
+   * 有事项、只是被「显示已完成」挡住了的话，不摆罗盘（不然看着像没安排过），
+   * 只留一句话说明它们已经点完。 */
+  function paintEmpty(list, shown, ghosts) {
+    if (!list.length && !ghosts) {
+      el.empty.hidden = false;
+      el.empty.classList.remove('quiet');
+      if (el.ehTitle) el.ehTitle.textContent = '这条航道还空着';
+      if (el.ehSub) el.ehSub.textContent = '点右下角的 + 放下第一件事';
+      return;
+    }
+    if (!shown.length && !ghosts) {
+      el.empty.hidden = false;
+      el.empty.classList.add('quiet');
+      if (el.ehTitle) el.ehTitle.textContent = '这 ' + list.length + ' 件都点完了';
+      if (el.ehSub) el.ehSub.textContent = '想看就打开设置里的「显示已完成」';
+      return;
+    }
+    el.empty.hidden = true;
   }
 
   /* 名字串：先取标题主干（中点和空格之前那截），再按字数预算往里塞 */
@@ -226,9 +251,9 @@
   }
 
   /* 这一天有几件、分别是什么；跟着所看日期走，不只报今天 */
-  function attn(date) {
+  function attn(date, list) {
     var st = DM.store.stats(date);
-    var all = DM.store.tasksOn(date).filter(function (t) { return !t.dropped; });
+    var all = (list || DM.store.tasksOn(date)).filter(function (t) { return !t.dropped; });
     if (!st.count && !st.ghosts) return ' · 空着';
 
     var today = U.todayKey();

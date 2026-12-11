@@ -273,6 +273,7 @@ input,textarea,select{font-family:inherit;font-size:15px;color:inherit}
 }
 .eh-title{font-size:14px;margin:0;color:var(--ink-2)}
 .eh-sub{font-size:12.5px;margin:5px 0 0}
+.empty-hint.quiet::before{display:none}
 
 /* ---------- 月历 ---------- */
 .view-month{padding:6px 14px 20px}

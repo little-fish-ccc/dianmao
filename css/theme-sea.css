@@ -295,6 +295,8 @@ html[data-theme="sea"] .empty-hint::before{
 }
 html[data-theme="sea"] .eh-title{color:var(--navy);letter-spacing:.04em}
 html[data-theme="sea"] .eh-sub{color:#7C8C97}
+/* 这只是「都点完了」的说明，不是空航道：不摆罗盘 */
+html[data-theme="sea"] .empty-hint.quiet::before{display:none}
 
 /* ---------- 桌面：两侧留白用同色，不再铺经纬 ---------- */
 @media (min-width:620px){

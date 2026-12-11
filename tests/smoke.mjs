@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, ResourceLoader, VirtualConsole } from 'jsdom';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '20261211c';
+const VERSION = '20261211d';
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -953,6 +953,43 @@ eq('切回航海', doc.documentElement.getAttribute('data-theme'), 'sea');
 eq('底色切回冷调', doc.querySelector('meta[name="theme-color"]').getAttribute('content'), '#EEF2F4');
 eq('未知值兜底为航海', DM.applyTheme('nope'), 'sea');
 DM.store.saveSettings({ theme: 'sea' });
+
+console.log('\n\x1b[1m29. 只有重复任务的一天\x1b[0m');
+DM.store.clearAll();
+DM.repeat.create({
+  startDate: today,
+  rule: { freq: 'daily', interval: 1 },
+  template: { title: '每天吃药', start: '09:00', duration: 30, domain: 'health' }
+});
+DM.day.go(today);                       // 打开时才按需生成这一天的实例
+eq('重复实例已生成', DM.store.tasksOn(today).filter(t => t.seriesId).length, 1);
+eq('有重复任务就不摆空航道', $('#emptyHint').hidden, true);
+ok('顶栏报件数与名字', /1 件/.test($('#daySub').textContent) && /每天吃药/.test($('#daySub').textContent), $('#daySub').textContent);
+ok('顶栏不再说空着', !/空着/.test($('#daySub').textContent), $('#daySub').textContent);
+
+const RD2 = U.addDays(today, 3);
+DM.day.go(RD2);
+eq('未来那天也生成实例', DM.store.tasksOn(RD2).filter(t => t.seriesId).length, 1);
+eq('未来那天也没有空态', $('#emptyHint').hidden, true);
+ok('未来那天顶栏点名', /每天吃药/.test($('#daySub').textContent), $('#daySub').textContent);
+
+/* 勾完之后又关掉「显示已完成」：不是空航道，只说明都点完了 */
+DM.store.saveSettings({ showDone: false });
+const rdTask = DM.store.tasksOn(today)[0];
+rdTask.done = true; rdTask.doneAt = Date.now();
+DM.store.save();
+DM.day.go(today);
+eq('全都点完时提示可见', $('#emptyHint').hidden, false);
+ok('换成「都点完了」而不是空航道', $('#ehTitle').textContent.indexOf('都点完了') >= 0, $('#ehTitle').textContent);
+ok('这条提示不带罗盘（quiet）', $('#emptyHint').classList.contains('quiet'));
+DM.store.saveSettings({ showDone: true });
+DM.day.go(today);
+eq('打开「显示已完成」后又回到有任务的样子', $('#emptyHint').hidden, true);
+
+DM.store.clearAll();
+eq('真没任务时才摆空航道', (DM.day.go(today), $('#emptyHint').hidden), false);
+ok('空航道文案复位', $('#ehTitle').textContent.indexOf('航道还空着') >= 0, $('#ehTitle').textContent);
+ok('复位后去掉 quiet', !$('#emptyHint').classList.contains('quiet'));
 
 console.log('\n\x1b[1m24. 备份导入导出\x1b[0m');
 DM.store.clearAll();
